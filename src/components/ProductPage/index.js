@@ -118,25 +118,6 @@ export default async function ProductPageNew({ item = {}, productSizes, t, lang 
         <PurchasePanel model={model} lang={locale} />
       </div>
 
-      <section className={styles.gift} aria-labelledby="pdp-gift-title">
-        <div className={styles.giftMedia}>
-          <Image src={GIFT_IMAGE} alt={copy.giftImageAlt} fill sizes="(min-width: 1024px) 50vw, 100vw" className={styles.giftImage} />
-        </div>
-        <div className={styles.giftBody}>
-          <p className={`${styles.label} ${styles.giftKicker}`}>{copy.giftKicker}</p>
-          <h2 id="pdp-gift-title" className={styles.giftTitle}>{copy.giftTitle}</h2>
-          <p className={styles.giftLead}>{copy.giftLead}</p>
-          <dl className={styles.giftRows}>
-            {copy.giftRows.map(([label, text]) => (
-              <div key={label} className={styles.giftRow}>
-                <dt className={styles.label}>{label}</dt>
-                <dd>{text}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
       {setCards.length ? (
         <section className={styles.set} aria-labelledby="pdp-set-title">
           <div className={styles.setHead}>
