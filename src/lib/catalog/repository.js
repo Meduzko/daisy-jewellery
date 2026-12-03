@@ -155,6 +155,7 @@ function applyFilters(db, qb, f = {}) {
     );
   }
   if (f.codes) qb.whereIn('p.legacy_code', f.codes.map(String));
+  if (f.ids) qb.whereIn('p.id', f.ids.map(Number).filter(Number.isInteger));
   if (f.excludeId) qb.whereNot('p.id', f.excludeId);
 
   const words = String(f.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
@@ -266,6 +267,15 @@ export async function getProductsByCodes(db, { codes = [], locale } = {}) {
   const rows = await selectProduct(db, applyFilters(db, baseQuery(db, normalizeLocale(locale)), { codes: list }));
   const byCode = new Map(rows.map((r) => [String(r.legacy_code), mapProduct(r)]));
   return list.map((c) => byCode.get(c)).filter(Boolean);
+}
+
+/** Active products by id (blog product blocks), in the order of `ids` (missing / inactive ones skipped). */
+export async function getProductsByIds(db, { ids = [], locale } = {}) {
+  const list = [...new Set(ids.map(Number).filter(Number.isInteger))];
+  if (!list.length) return [];
+  const rows = await selectProduct(db, applyFilters(db, baseQuery(db, normalizeLocale(locale)), { ids: list }));
+  const byId = new Map(rows.map((r) => [Number(r.id), mapProduct(r)]));
+  return list.map((id) => byId.get(id)).filter(Boolean);
 }
 
 export async function getVariants(db, productId) {

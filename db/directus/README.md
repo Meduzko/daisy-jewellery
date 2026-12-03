@@ -81,12 +81,13 @@ Backups: the `directus` schema is inside the same database, so the existing DB d
   - Texts: *Назва*, *H1* (empty = name), *Вступ*, then *SEO*: meta title (empty = «H1 | Daisy Jewellery»), meta description (empty = intro), SEO text at the bottom (first paragraph shown, the rest under «Читати далі»). No Russian text = Ukrainian shown, ru URL canonical to uk.
   - Editorial tiles, quick links and the size guide of the four original categories stay in `src/components/Category/config.js`; new categories get the generic gift band. *Батьківська категорія* is stored only (no storefront effect yet).
 - **Search by title**: titles live in *Товари › Тексти товарів* (searchable there); in the product list use the filter *Тексти → Назва*.
-- **Blog**: a post appears once its status is «Опубліковано» and it has a Ukrainian text (Russian optional, gets hreflang). Static posts in `src/content/` still render; if a CMS slug equals a static file name, the file wins.
+- **Blog** (editor guide: `docs/blog/README.md`): a post appears once its status is «Опубліковано» and it has a Ukrainian text (Russian optional, gets hreflang). Article text is a list of blocks per language («Вміст статті»: Текст / Фото / Товар з каталогу, `blog_blocks`); product blocks store the product id only, so name, photo and price are always the catalog's. «👁 Попередній перегляд» shows drafts as the site renders them. A changed slug keeps the old URL as a redirect. Legacy files in `src/content/` render until imported (`npm run blog:import`); a Directus post with the same URL wins.
 - Edits reach the site within seconds (Flow «Оновити кеш сайту» → `/api/catalog/revalidate`), otherwise within 15 minutes.
 
 ## Licence
 
-Directus 12 is under the *Monospace Sustainable Core License* (MSCL-1.0): free for internal use, each version becomes GPL-3.0 four years after release. No licence key is used. Paid-only features (custom permission rules, SSO, custom LLM providers) are not used; MCP is switched off.
+Directus 12 is under the *Monospace Sustainable Core License* (MSCL-1.0): free for internal use, each version becomes GPL-3.0 four years after release. No licence key is used.
+Without a key the **Core plan limits apply: 25 active collections, 3 users (seats), 5 active flows**. Going over a limit locks the API (`items is a restricted resource`). Hidden collections count too. Current use: 24 collections (the blog adds one, `blog_blocks`; `blog_slug_redirects` is kept out via `DB_EXCLUDE_TABLES`), 1 flow. Check before adding tables: `select count(*) from directus.directus_collections where status = 'active' and collection not like 'directus_%'`. More room needs a licence key (small businesses may qualify for Directus' free grant). Paid-only features (custom permission rules, SSO, custom LLM providers) are not used; MCP is switched off.
 
 ## Verification checklist
 
@@ -96,7 +97,7 @@ Directus 12 is under the *Monospace Sustainable Core License* (MSCL-1.0): free f
 - [ ] Manager can: edit a price (shown on the product page after save), edit uk/ru texts, add a size, attach an attribute value
 - [ ] Manager cannot: delete a product, change `legacy_code`, edit an order total, open Settings
 - [ ] Without login: `/items/products`, `/items/orders` → 403
-- [ ] Blog: create uk + ru post with cover → `/uk/blog/<slug>` and `/ru/blog/<slug>` render, hreflang links point at each other, post is in `/sitemap.xml`; set to «Чернетка» → 404
+- [ ] Blog: create uk + ru post with cover, text, photo and 3 products → «Попередній перегляд» shows the draft; publish → `/uk/blog/<slug>` and `/ru/blog/<slug>` render, hreflang links point at each other, post is in `/uk/blog` and `/sitemap.xml`; change the uk slug → the old URL redirects; set to «Чернетка» → 404
 - [ ] Orders list shows orders with items and payments (once orders are written to PostgreSQL — see below)
 - [ ] `docker compose … rm -sf directus && npm run cms:up` → users, settings, posts and files still there
 - [ ] Checkout (LiqPay test), product/category pages, SEO URLs and R2 images unchanged

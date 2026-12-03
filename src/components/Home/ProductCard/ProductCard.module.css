@@ -29,11 +29,12 @@
 /* Packshot on the cream tile: 170×167 @390, 310×310 @1440 */
 .tile .media {
   background: var(--dj-cream);
-  aspect-ratio: 1 / 1;
+  /* portrait, like the product photos — a square frame letterboxed them */
+  aspect-ratio: 3 / 4;
 }
 
 .tile .image {
-  object-fit: contain;
+  object-fit: cover;
 }
 
 /* Lifestyle photo: 170×210 @390, 300×320 @1440 */

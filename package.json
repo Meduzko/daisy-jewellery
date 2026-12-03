@@ -24,6 +24,7 @@
     "cms:up": "docker compose -f compose.yaml -f compose.cms.yaml --env-file .env.local up -d --wait directus",
     "cms:down": "docker compose -f compose.yaml -f compose.cms.yaml --env-file .env.local stop directus",
     "cms:configure": "node db/directus/configure.mjs",
+    "blog:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-blog-to-directus.mjs",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-concurrency=1 \"test/**/*.test.mjs\""
   },
   "dependencies": {

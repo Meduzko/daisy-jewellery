@@ -6,8 +6,8 @@ import { categoryHref } from '../../../lib/catalog/categories';
 import ui from '../ui.module.css';
 import styles from './Categories.module.css';
 
-// Photos of the original categories (until a photo is uploaded in Directus).
-const STATIC_IMAGES = {
+// Photos of the original categories (until a photo is uploaded in Directus). Also used by blog link cards.
+export const CATEGORY_STATIC_IMAGES = {
   ring: { src: '/home/category-rings.jpg', position: '50% 50%' },
   earring: { src: '/home/category-earrings.webp', position: '60% 50%' },
   necklace: { src: '/categories/neclackle.webp', position: '50% 55%' },
@@ -24,7 +24,7 @@ export default async function Categories({ lang = 'uk' }) {
   const categories = (await getCachedCategories())
     .filter((c) => c.showOnHomepage && c.productCount > 0)
     .map((c) => {
-      const image = c.image ? { src: c.image, position: '50% 50%' } : STATIC_IMAGES[c.key];
+      const image = c.image ? { src: c.image, position: '50% 50%' } : CATEGORY_STATIC_IMAGES[c.key];
       return image ? { key: c.key, title: c[locale].name, href: categoryHref(c, locale), ...image } : null;
     })
     .filter(Boolean);

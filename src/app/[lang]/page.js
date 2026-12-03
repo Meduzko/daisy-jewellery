@@ -7,7 +7,7 @@ import Instagram from '../../components/Home/Instagram/Instagram';
 import SeoBlock from '../../components/Category/SeoBlock';
 import categoryStyles from '../../components/Category/CategoryPage.module.css';
 import { getHomeCopy } from '../../components/Home/copy';
-import { getLogoJsonLd, getWebSiteJsonLd } from '../../helpers/getJsonLd';
+import { getLogoJsonLd, getWebSiteJsonLd, toJsonLdGraph } from '../../helpers/getJsonLd';
 import { getDefaultMetaData } from '../../helpers';
 
 export const revalidate = 900;
@@ -51,7 +51,7 @@ export default async function Home(props) {
       </main>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify([getLogoJsonLd(), getWebSiteJsonLd({ lang })]) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(toJsonLdGraph([getLogoJsonLd(), getWebSiteJsonLd({ lang })])) }}
       />
     </>
   );

@@ -14,10 +14,11 @@ const MAX_QUICK_SIZES = 6;
 
 /**
  * Product tile of the category page (approved design): 1:1 grey tile, serif name,
+ * (`nameTag`: heading level of the name — h2 in listings, h3 / p inside blog articles),
  * sans descriptor, price, one badge. Desktop hover: second photo, quick-add button
  * and (rings) a quick size picker. Touch: the bag button is always visible.
  */
-export default function ProductCard({ card, lang, showSizes, priority = false }) {
+export default function ProductCard({ card, lang, showSizes, priority = false, nameTag: NameTag = 'h2' }) {
   const copy = getCategoryCopy(lang);
   const { addToCart, addToItemSize, setCartOpen } = useContext(CartContext);
   const [sizes, setSizes] = useState(null);
@@ -100,7 +101,7 @@ export default function ProductCard({ card, lang, showSizes, priority = false })
       </div>
 
       <Link href={card.href} className={styles.meta}>
-        <h2 className={styles.name}>{card.name}</h2>
+        <NameTag className={styles.name}>{card.name}</NameTag>
         {badge ? <span className={styles.srOnly}>{badge.label}</span> : null}
         <span className={styles.descriptor}>{card.descriptor}</span>
         <span className={styles.price}>

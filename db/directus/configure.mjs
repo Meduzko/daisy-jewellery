@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Configures the Directus admin panel over its REST API: Ukrainian labels, navigation, field
 // interfaces, relations (translations / O2M / M2M), list layouts, the «Менеджер» role, public
-// access to blog images, and the Flow that purges the Next.js cache after edits.
+// access to blog images, the blog article builder + live preview, and the Flow that purges the
+// Next.js cache after edits.
 //
 //   npm run cms:configure        (Directus must be running; re-run any time — idempotent)
 //
@@ -12,7 +13,9 @@ for (const file of ['.env.local', '.env']) {
   try { process.loadEnvFile(file); } catch { /* missing */ }
 }
 const URL = (process.env.DIRECTUS_URL || 'http://localhost:8055').replace(/\/$/, '');
-const { DIRECTUS_ADMIN_EMAIL: EMAIL, DIRECTUS_ADMIN_PASSWORD: PASSWORD, CATALOG_REVALIDATE_SECRET } = process.env;
+const { DIRECTUS_ADMIN_EMAIL: EMAIL, DIRECTUS_ADMIN_PASSWORD: PASSWORD, CATALOG_REVALIDATE_SECRET, BLOG_PREVIEW_SECRET } = process.env;
+// Storefront address used by the blog «Попередній перегляд» (Live Preview) pane.
+const SITE_URL = (process.env.DIRECTUS_SITE_URL || process.env.NEXT_PUBLIC_BASE_URL || '').replace(/\/$/, '');
 const REVALIDATE_URL = process.env.DIRECTUS_REVALIDATE_URL || 'http://host.docker.internal:3000/api/catalog/revalidate';
 if (!EMAIL || !PASSWORD) throw new Error('DIRECTUS_ADMIN_EMAIL / DIRECTUS_ADMIN_PASSWORD are not set');
 
@@ -50,7 +53,7 @@ async function fields(c, defs) {
   const existing = new Set((await get(`/fields/${c}`)).map((f) => f.field));
   for (const [f, label, meta = {}] of defs) {
     const full = { translations: uk(label), ...meta };
-    if (meta.special?.some((s) => ['o2m', 'm2m', 'translations', 'group'].includes(s)) && !existing.has(f)) {
+    if (meta.special?.some((s) => ['o2m', 'm2m', 'm2a', 'translations', 'group'].includes(s)) && !existing.has(f)) {
       await api('POST', `/fields/${c}`, { field: f, type: 'alias', meta: full, schema: null });
     } else {
       await api('PATCH', `/fields/${c}/${f}`, { meta: full });
@@ -122,11 +125,15 @@ const nav = [
     archive_field: 'status', archive_value: 'draft', unarchive_value: 'published', archive_app_filter: false }],
   ['orders', 'Замовлення', { icon: 'receipt_long', sort: 3, display_template: '№ {{number}} · {{buyer_last_name}} · {{total}} грн' }],
   ['payments', 'Платежі LiqPay', { icon: 'payments', group: 'orders', sort: 1, display_template: '{{liqpay_order_id}} · {{status}}' }],
-  ['blog_posts', 'Блог', { icon: 'article', sort: 4, archive_field: 'status', archive_value: 'draft', unarchive_value: 'published', archive_app_filter: false }],
+  ['blog_posts', 'Блог', { icon: 'article', sort: 4, archive_field: 'status', archive_value: 'draft', unarchive_value: 'published', archive_app_filter: false,
+    display_template: '{{translations.title}}',
+    // Live Preview: the article as the site renders it, drafts included (src/app/api/blog/preview)
+    preview_url: SITE_URL && BLOG_PREVIEW_SECRET ? `${SITE_URL}/api/blog/preview?id={{id}}&secret=${encodeURIComponent(BLOG_PREVIEW_SECRET)}` : null }],
 ];
 for (const [c, label, meta] of nav) await collection(c, label, meta);
 for (const [c, label] of [['product_images', 'Фото товарів'], ['product_attribute_values', 'Атрибути товару'],
-  ['collection_products', 'Товари колекції'], ['order_items', 'Позиції замовлення'], ['payment_events', 'Події LiqPay'], ['locales', 'Мови']]) {
+  ['collection_products', 'Товари колекції'], ['order_items', 'Позиції замовлення'], ['payment_events', 'Події LiqPay'], ['locales', 'Мови'],
+  ['blog_blocks', 'Блок статті']]) {
   await collection(c, label, { hidden: true });
 }
 
@@ -178,6 +185,15 @@ if (!(await get('/relations/blog_posts')).some((r) => r.field === 'cover_image')
   throw new Error('blog_posts.cover_image has no foreign key yet: re-run db/directus/setup-db.sql now that Directus has started, then restart Directus');
 }
 await relation('blog_posts', 'cover_image', {});
+await relation('blog_posts', 'category_id', {});
+// Article content (migration 20261203000001): each language version has its own ordered list of
+// blocks (one table, typed: text / image / product — see the migration for why not M2A).
+await relation('blog_blocks', 'blog_post_translation_id', { one_field: 'blocks', sort_field: 'sort', one_deselect_action: 'delete' });
+if (!(await get('/relations/blog_blocks')).some((r) => r.field === 'image')) {
+  throw new Error('blog_blocks.image has no foreign key yet: re-run db/directus/setup-db.sql, then restart Directus');
+}
+await relation('blog_blocks', 'image', {});
+await relation('blog_blocks', 'product_id', {});
 
 // ---- fields
 const PRODUCT_STATUS = choices({ active: 'Активний (на сайті)', draft: 'Чернетка', archived: 'Архів (знято з продажу)' });
@@ -389,22 +405,75 @@ await fields('payments', [
 await fields('payment_events', [['payload', 'Дані LiqPay', { ...RO, interface: 'input-code', options: { language: 'JSON' } }]]);
 
 const BLOG_STATUS = choices({ draft: 'Чернетка', published: 'Опубліковано' });
+const BLOG_TOPIC = choices({ gifts: 'Ідеї подарунків', guides: 'Гіди та поради', care: 'Догляд за сріблом', trends: 'Тренди' });
+const productPicker = { template: '{{legacy_code}} · {{translations.title}}', filter: { _and: [{ status: { _eq: 'active' } }] } };
+// One line per block in «Вміст статті»: type, then the photo / product / start of the text.
+const BLOCK_TEMPLATE = '{{type}} {{label}}'; // label: summary kept by a DB trigger (migration 20261203000001)
+let order = 0;
+const at = (meta) => ({ ...meta, sort: (order += 1) });
 await fields('blog_posts', [
   ['id', 'ID', { ...RO, hidden: true }],
-  ['status', 'Статус', { interface: 'select-dropdown', options: BLOG_STATUS, display: 'labels', display_options: BLOG_STATUS, width: 'half' }],
-  ['published_at', 'Дата публікації', { interface: 'datetime', display: 'datetime', width: 'half', note: 'Порожньо = дата створення' }],
-  ['cover_image', 'Обкладинка', { special: ['file'], interface: 'file-image', options: { folder: blogFolder.id }, display: 'image' }],
+  ['status', 'Статус', at({ interface: 'select-dropdown', options: BLOG_STATUS, display: 'labels', display_options: BLOG_STATUS, width: 'half',
+    note: 'На сайті лише «Опубліковано» з українським текстом' })],
+  ['published_at', 'Дата публікації', at({ interface: 'datetime', display: 'datetime', width: 'half', note: 'Ставиться під час першої публікації; можна змінити' })],
+  ['topic', 'Рубрика', at({ interface: 'select-dropdown', options: BLOG_TOPIC, display: 'labels', display_options: BLOG_TOPIC, width: 'half' })],
+  ['category_id', 'Категорія каталогу', at({ ...m2o('{{translations.name}}'), width: 'half',
+    note: 'Посилання «До каталогу» під статтею і схожі статті' })],
+  ['cover_image', 'Обкладинка', at({ special: ['file'], interface: 'file-image', options: { folder: blogFolder.id }, display: 'image',
+    note: 'Горизонтальне фото від 1600 px завширшки (JPEG / WebP). Також картинка для соцмереж' })],
+  // translations (label/interface from translations()) is placed here: see the PATCH below
   ['created_at', 'Створено', { ...TS, hidden: true }],
-  ['updated_at', 'Оновлено', { ...TS, special: ['date-updated'] }],
+  ['updated_at', 'Оновлено', { ...TS, special: ['date-updated'], sort: 7 }],
+  ['cover_r2_key', 'R2', { hidden: true, readonly: true }],
+  ['cover_width', 'Ширина', { hidden: true, readonly: true }],
+  ['cover_height', 'Висота', { hidden: true, readonly: true }],
 ]);
+await api('PATCH', '/fields/blog_posts/translations', { meta: { sort: 6 } }); // after the cover, before «Старі адреси»
+order = 0;
 await fields('blog_post_translations', [
-  ['title', 'Заголовок (H1)', { required: true }],
-  ['slug', 'Slug (URL статті)', { required: true, options: { slug: true, trim: true }, note: 'Латиницею через дефіс: yak-obraty-kabluchku',
-    validation: { _and: [{ slug: { _regex: '^[a-z0-9]+(-[a-z0-9]+)*$' } }] }, validation_message: 'Лише малі латинські літери, цифри й дефіси' }],
-  ['excerpt', 'Анонс (у списку статей)', { interface: 'input-multiline' }],
-  ['content', 'Текст статті', { interface: 'input-rich-text-html', options: { folder: blogFolder.id } }],
-  ['seo_title', 'SEO title', { note: 'Порожньо = заголовок' }],
-  ['seo_description', 'SEO description', { interface: 'input-multiline' }],
+  ['title', 'Заголовок (H1)', at({ interface: 'input', required: true })],
+  ['slug', 'Slug (URL статті)', at({ interface: 'input', required: true, options: { slug: true, trim: true }, note: 'Латиницею через дефіс: yak-obraty-kabluchku. Після публікації краще не змінювати (стара адреса отримає 301)',
+    validation: { _and: [{ slug: { _regex: '^[a-z0-9]+(-[a-z0-9]+)*$' } }] }, validation_message: 'Лише малі латинські літери, цифри й дефіси' })],
+  ['excerpt', 'Анонс (у списку статей)', at({ interface: 'input-multiline', note: '1–2 речення' })],
+  ['blocks', 'Вміст статті', at({ special: ['o2m'], interface: 'list-o2m',
+    options: { template: BLOCK_TEMPLATE, enableSelect: false, enableLink: false, sort: 'sort', layout: 'list' },
+    note: 'Блоки по черзі: «Текст» (абзаци, підзаголовки H2/H3, списки, посилання), «Фото», «Товар» з каталогу (кілька товарів поспіль — сітка). Перетягуйте, щоб змінити порядок' })],
+  ['cover_alt', 'Alt обкладинки', at({ interface: 'input', note: 'Що на фото, для пошуку й доступності. Порожньо = заголовок' })],
+  ['seo_title', 'SEO title', at({ interface: 'input', note: 'До ~60 символів. Порожньо = заголовок', options: { softLength: 60 } })],
+  ['seo_description', 'SEO description', at({ interface: 'input-multiline', note: '140–160 символів. Порожньо = анонс', options: { softLength: 160 } })],
+  ['content', 'Текст (старий формат)', { interface: 'input-rich-text-html', hidden: true, readonly: true,
+    note: 'Перенесено в «Вміст статті» міграцією; не показується на сайті' }],
+]);
+// One block form; fields shown depend on «Тип» (conditions).
+const showFor = (...types) => ({ conditions: [{ name: 'type', rule: { _and: [{ type: { _nin: types } }] }, hidden: true }] });
+const requiredFor = (type) => [{ name: 'type', rule: { _and: [{ type: { _eq: type } }] }, required: true },
+  { name: 'other types', rule: { _and: [{ type: { _neq: type } }] }, hidden: true }];
+const BLOCK_TYPE = choices({ text: 'Текст', image: 'Фото', product: 'Товар з каталогу' });
+order = 0;
+await fields('blog_blocks', [
+  ['id', 'ID', { hidden: true }], ['blog_post_translation_id', 'Стаття', { hidden: true }], ['sort', 'Порядок', { hidden: true }],
+  ['type', 'Тип блоку', at({ interface: 'select-radio', options: BLOCK_TYPE, display: 'labels', display_options: BLOCK_TYPE, required: true })],
+  ['body', 'Текст', at({ interface: 'input-rich-text-html', conditions: requiredFor('text'),
+    options: { toolbar: ['h2', 'h3', 'bold', 'italic', 'blockquote', 'bullist', 'numlist', 'customLink', 'unlink', 'hr', 'removeformat', 'code', 'fullscreen'],
+      tinymceOverrides: { invalid_elements: 'h1,script,style,iframe,font', link_default_target: '' } },
+    note: 'H2 — розділ статті (потрапляє у «Зміст»), H3 — підрозділ. Заголовок статті (H1) задається вище. Посилання окремим рядком (абзац лише з посиланням) на товар, категорію чи іншу статтю показується карткою з фото; посилання всередині речення — текстом' })],
+  ['image', 'Фото', at({ special: ['file'], interface: 'file-image', options: { folder: blogFolder.id }, display: 'image', conditions: requiredFor('image'),
+    note: 'JPEG / WebP від 1200 px завширшки' })],
+  ['alt', 'Alt-текст', at({ interface: 'input', conditions: requiredFor('image'), note: 'Що зображено: «Срібна каблучка Клевер з оніксом на руці»' })],
+  ['caption', 'Підпис під фото', at({ interface: 'input', ...showFor('image') })],
+  ['size', 'Ширина фото', at({ interface: 'select-radio', width: 'half', ...showFor('image'),
+    options: choices({ wide: 'Широке (за межі тексту)', column: 'По ширині тексту' }) })],
+  ['product_id', 'Товар', at({ ...m2o('{{legacy_code}} · {{translations.title}}'), options: productPicker,
+    conditions: [{ name: 'image', rule: { _and: [{ type: { _eq: 'image' } }] }, note: 'Необовʼязково: картка товару під фото' },
+      { name: 'product', rule: { _and: [{ type: { _eq: 'product' } }] }, required: true },
+      { name: 'text', rule: { _and: [{ type: { _eq: 'text' } }] }, hidden: true }],
+    note: 'Назва, фото, ціна й посилання беруться з каталогу автоматично. Неактивний товар на сайті не показується' })],
+  ['image_r2_key', 'R2', { hidden: true, readonly: true }],
+  ['image_width', 'Ширина', { hidden: true, readonly: true }],
+  ['image_height', 'Висота', { hidden: true, readonly: true }],
+  ['label', 'Опис', { hidden: true, readonly: true }],
+  ['created_at', 'Створено', { ...TS, hidden: true }],
+  ['updated_at', 'Оновлено', { ...TS, hidden: true, special: ['date-updated'] }],
 ]);
 
 // ---- list layouts
@@ -419,7 +488,8 @@ await layout('categories', ['translations', 'status', 'show_in_navigation', 'sho
 await layout('orders', ['number', 'status', 'buyer_last_name', 'buyer_phone', 'payment_method', 'total', 'created_at'], ['-created_at'],
   [['Нові', { _and: [{ status: { _eq: 'new' } }] }], ['Очікують оплати', { _and: [{ status: { _eq: 'pending_payment' } }] }]]);
 await layout('payments', ['liqpay_order_id', 'order_id', 'status', 'amount', 'created_at'], ['-created_at']);
-await layout('blog_posts', ['translations', 'status', 'published_at', 'updated_at'], ['-published_at']);
+await layout('blog_posts', ['translations', 'topic', 'status', 'published_at', 'updated_at'], ['-published_at'],
+  [['Чернетки', { _and: [{ status: { _eq: 'draft' } }] }]]);
 
 // ---- «Менеджер» role: catalog + blog editing, orders read-only except fulfilment fields.
 // Directus Free accepts only "all fields, all items" permissions (field lists and item filters
@@ -437,7 +507,7 @@ const allow = (collections, actions, extra = {}) => {
 allow(['products', 'suppliers', 'attributes', 'attribute_translations', 'attribute_values', 'attribute_value_translations',
   'collections', 'collection_translations'], ['create', 'read', 'update']);
 allow(['product_translations', 'product_variants', 'product_images', 'product_attribute_values', 'collection_products', 'sizes',
-  'blog_posts', 'blog_post_translations', 'categories', 'category_translations'], ['create', 'read', 'update', 'delete']);
+  'blog_posts', 'blog_post_translations', 'blog_blocks', 'categories', 'category_translations'], ['create', 'read', 'update', 'delete']);
 allow(['orders'], ['read', 'update']); // DB allows only status/TTN/comment/dates on orders
 allow(['locales', 'order_items', 'payments', 'payment_events'], ['read']);
 allow(['directus_files'], ['create', 'read', 'update']);
@@ -460,7 +530,8 @@ await api('POST', '/permissions', [{ policy: publicPolicy.id, collection: 'direc
 const FLOW = 'Оновити кеш сайту';
 const FLOW_COLLECTIONS = ['products', 'product_translations', 'product_variants', 'sizes', 'product_images', 'product_attribute_values',
   'categories', 'category_translations', 'attributes', 'attribute_translations', 'attribute_values', 'attribute_value_translations',
-  'collections', 'collection_translations', 'collection_products', 'suppliers', 'blog_posts', 'blog_post_translations'];
+  'collections', 'collection_translations', 'collection_products', 'suppliers', 'blog_posts', 'blog_post_translations',
+  'blog_blocks'];
 if (!CATALOG_REVALIDATE_SECRET) {
   console.warn('CATALOG_REVALIDATE_SECRET is not set — Flow skipped; the site picks up edits within 15 minutes.');
 } else {

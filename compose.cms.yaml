@@ -19,7 +19,7 @@ services:
       # System tables go to the `directus` schema; app tables are read from `public`.
       DB_SEARCH_PATH: directus,public
       # Not granted to the role anyway (setup-db.sql); this also hides them from the Data Model list.
-      DB_EXCLUDE_TABLES: admin_users,audit_logs,knex_migrations,knex_migrations_lock
+      DB_EXCLUDE_TABLES: admin_users,audit_logs,knex_migrations,knex_migrations_lock,blog_slug_redirects
       SECRET: ${DIRECTUS_SECRET:?set DIRECTUS_SECRET}
       # Used only on the first bootstrap of an empty `directus` schema.
       ADMIN_EMAIL: ${DIRECTUS_ADMIN_EMAIL:?set DIRECTUS_ADMIN_EMAIL}
@@ -37,6 +37,8 @@ services:
       STORAGE_R2_ENDPOINT: ${DIRECTUS_R2_ENDPOINT:?set DIRECTUS_R2_ENDPOINT (https://<account id>.r2.cloudflarestorage.com)}
       STORAGE_R2_ROOT: cms
       STORAGE_LOCAL_ROOT: /directus/uploads
+      # Blog «Попередній перегляд» (Live Preview) shows the storefront in a frame: allow the site's origin.
+      CONTENT_SECURITY_POLICY_DIRECTIVES__FRAME_SRC: "'self' ${DIRECTUS_SITE_URL:-https://daisy-jewellery.com.ua}"
       TELEMETRY: "false"
       WEBSOCKETS_ENABLED: "false"
     ports:

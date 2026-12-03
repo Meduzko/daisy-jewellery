@@ -6,7 +6,7 @@ import styles from './CategoryPage.module.css';
 /**
  * Search results page (/{lang}/search?q=…) in the category page design: same title
  * block, toolbar, product cards and «Показати ще»; category chips / «Категорія»
- * filter instead of collections and attribute filters. No editorial, service or SEO
+ * filter instead of collections and attribute filters. No service or SEO
  * blocks (search pages are not landing pages).
  */
 export default function SearchResults({ lang, query, total, hasMore, cards, categoryOptions, categoryLinks = [] }) {
@@ -50,7 +50,6 @@ export default function SearchResults({ lang, query, total, hasMore, cards, cate
           priceChip={null}
           showSizes="auto"
           sizeGuideHref={null}
-          editorial={null}
           searchQuery={query}
           categoryOptions={categoryOptions}
         />

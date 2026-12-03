@@ -9,7 +9,7 @@ const NUMERALS = ['i.', 'ii.', 'iii.', 'iv.', 'v.'];
 
 /**
  * Shared layout of the category pages (approved design, Desktop 1440 / Mobile 390):
- * breadcrumb → title → collection links → toolbar → grid (+ editorial) → load more →
+ * breadcrumb → title → collection links → toolbar → grid → load more →
  * service band → SEO copy. Header and footer come from the [lang] layout.
  */
 export default function CategoryPage({
@@ -29,7 +29,6 @@ export default function CategoryPage({
   priceChip,
   showSizes,
   sizeGuideHref,
-  editorial,
   service,
   seoBlock,
 }) {
@@ -69,7 +68,6 @@ export default function CategoryPage({
         priceChip={priceChip}
         showSizes={showSizes}
         sizeGuideHref={sizeGuideHref}
-        editorial={editorial}
       />
 
       <section className={styles.service} aria-labelledby="category-service-title">

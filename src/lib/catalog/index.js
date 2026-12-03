@@ -33,6 +33,10 @@ export const getCatalogProductsByCodes = cached('by-codes', (codes, locale = 'uk
   repo.getProductsByCodes(getDb(), { codes, locale })
 );
 
+export const getCatalogProductsByIds = cached('by-ids', (ids, locale = 'uk') =>
+  repo.getProductsByIds(getDb(), { ids, locale })
+);
+
 export const getCatalogSizes = cached('sizes', (article, category = 'ring') =>
   repo.getSizesByArticle(getDb(), { article, category })
 );

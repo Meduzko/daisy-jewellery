@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import ProductCard from './ProductCard';
-import EditorialTile from './EditorialTile';
 import SortMenu from './SortMenu';
 import FilterDrawer from './FilterDrawer';
 import { getCategoryCopy } from './copy';
@@ -17,7 +16,6 @@ import {
 } from './listingParams';
 import styles from './CategoryPage.module.css';
 
-const EDITORIAL_AFTER = 4; // editorial tile follows the 4th product (row 2 on desktop)
 const QUICK_CHIPS = 3;
 
 async function fetchListing({ category, searchQuery, lang, page, filters, count = false }) {
@@ -31,7 +29,7 @@ async function fetchListing({ category, searchQuery, lang, page, filters, count 
 
 /**
  * Interactive part of the category page: collection quick links, sort / filter
- * toolbar, product grid with the editorial tile, «Показати ще» with progress.
+ * toolbar, product grid, «Показати ще» with progress.
  * The server renders the first PAGE_SIZE unfiltered products (SEO, ISR) at the
  * single category URL; sort and filters are kept in its query string, and further
  * products are loaded from GET /api/catalog/products.
@@ -52,7 +50,6 @@ export default function CategoryCatalog({
   priceChip,
   showSizes,
   sizeGuideHref,
-  editorial,
   searchQuery = '',
   categoryOptions = [],
 }) {
@@ -67,7 +64,6 @@ export default function CategoryCatalog({
   const requestId = useRef(0);
   const gridRef = useRef(null);
 
-  const isDefault = isDefaultListing(filters);
   const shown = cards.length;
 
   const syncUrl = useCallback(
@@ -164,7 +160,6 @@ export default function CategoryCatalog({
     return map;
   }, [quickLinks, collectionOptions, facets, categoryOptions]);
 
-  const editorialIndex = isDefault && editorial ? EDITORIAL_AFTER : -1;
   const progress = total > 0 ? Math.min(1, shown / total) : 0;
   const quickChips = quickLinks.slice(0, QUICK_CHIPS);
 
@@ -281,14 +276,13 @@ export default function CategoryCatalog({
         data-loading={status === 'loading' || undefined}
       >
         {cards.map((card, index) => (
-          <FragmentWithEditorial key={card.id} show={index === editorialIndex} editorial={editorial}>
-            <ProductCard
-              card={card}
-              lang={lang}
-              showSizes={showSizes === 'auto' ? card.item?.category === 'ring' : showSizes}
-              priority={index < 3}
-            />
-          </FragmentWithEditorial>
+          <ProductCard
+            key={card.id}
+            card={card}
+            lang={lang}
+            showSizes={showSizes === 'auto' ? card.item?.category === 'ring' : showSizes}
+            priority={index < 3}
+          />
         ))}
       </section>
 
@@ -340,15 +334,6 @@ export default function CategoryCatalog({
         }}
         fetchCount={(draft) => fetchListing({ category, searchQuery, lang, page: 1, filters: draft, count: true }).then((d) => d.total)}
       />
-    </>
-  );
-}
-
-function FragmentWithEditorial({ show, editorial, children }) {
-  return (
-    <>
-      {show ? <EditorialTile {...editorial} /> : null}
-      {children}
     </>
   );
 }

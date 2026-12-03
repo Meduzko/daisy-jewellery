@@ -16,6 +16,12 @@ const IN_LANGUAGE = { uk: 'uk-UA', ru: 'ru-UA' };
 
 const plainText = (html) => decode(String(html || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 
+// One object per <script>: Meta Pixel reads `data['@context'].toLowerCase()` and crashes on a top-level array.
+export const toJsonLdGraph = (nodes) => ({
+  '@context': 'https://schema.org',
+  '@graph': nodes.map(({ '@context': _context, ...node }) => node),
+});
+
 /** @param {{ name: string, path: string }[]} items  site paths with locale prefix, home first */
 export const getBreadcrumbJsonLd = (items) => ({
   '@context': 'https://schema.org',
@@ -167,19 +173,26 @@ export const getWebSiteJsonLd = ({ lang = 'uk' } = {}) => {
 
 /**
  * Blog article. `date` is the post's own «DD.MM.YYYY» publication date.
- * @param {{ title: string, description: string, date: string, image?: string|null, path: string, lang: 'uk'|'ru' }} post
+ * @param {{ title: string, description: string, date: string, image?: string|null, path: string, lang: 'uk'|'ru',
+ *   dateModified?: string, section?: string, products?: { name: string, href: string }[] }} post
  */
-export const getBlogPostingJsonLd = ({ title, description, date, image, path, lang }) => {
+export const getBlogPostingJsonLd = ({ title, description, date, image, path, lang, dateModified, section, products = [] }) => {
   const [day, month, year] = String(date || '').split('.');
   const datePublished = year && month && day ? `${year}-${month}-${day}` : undefined;
   return [
     {
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
+      '@id': `${absoluteUrl(path)}#article`,
       headline: title,
       description,
       datePublished,
+      // only when it differs from the publication day (CMS edits)
+      dateModified: dateModified && dateModified.slice(0, 10) !== datePublished ? dateModified : undefined,
       image: image ? [/^https?:\/\//.test(image) ? image : absoluteUrl(image)] : undefined, // CMS covers are absolute
+      articleSection: section || undefined,
+      // products featured in the article (blog product blocks)
+      mentions: products.length ? products.map((p) => ({ '@type': 'Product', name: p.name, url: absoluteUrl(p.href) })) : undefined,
       inLanguage: IN_LANGUAGE[lang],
       mainEntityOfPage: absoluteUrl(path),
       url: absoluteUrl(path),

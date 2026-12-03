@@ -1,5 +1,16 @@
 import { withSentryConfig } from "@sentry/nextjs";
 
+// Blog images still stored by Directus itself (storage `local`, uploaded before R2) are served from
+// <DIRECTUS_PUBLIC_URL>/assets/<id>; allow that host for next/image. Files in R2 use images.<domain>.
+const directusAssets = (() => {
+  try {
+    const url = new URL(process.env.DIRECTUS_PUBLIC_URL || '');
+    return [{ protocol: url.protocol.replace(':', ''), hostname: url.hostname, ...(url.port ? { port: url.port } : {}), pathname: '/assets/**' }];
+  } catch {
+    return [];
+  }
+})();
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Keep the DB driver out of the server bundle (src/lib/db.js).
@@ -11,11 +22,14 @@ const nextConfig = {
         hostname: 'images.daisy-jewellery.com.ua',
         pathname: '/**',
       },
+      ...directusAssets,
     ],
     minimumCacheTTL: 60 * 60 * 24 * 7,
     // Next.js 16 only allows quality 75 by default; keep the qualities used by
     // existing <Image quality={...}> props so rendering is unchanged.
     qualities: [35, 75, 85, 90],
+    // local development: Directus runs on localhost (private address), which next/image refuses otherwise
+    dangerouslyAllowLocalIP: process.env.NODE_ENV !== 'production',
   },
   // Category listings no longer have numbered pages: /uk/kabluchki/2 → /uk/kabluchki
   // (query string is kept). 301 so search engines move the old URLs' signals over.

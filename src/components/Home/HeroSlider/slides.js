@@ -13,18 +13,6 @@ export const HERO_INTERVAL_MS = 10000;
 
 export const HERO_SLIDES = [
   {
-    id: 'blackFriday',
-    type: 'promo',
-    layout: 'sale',
-    theme: 'dark',
-    image: {
-      // portrait 853×1280 original (the only size supplied) — used at both breakpoints
-      desktop: { src: '/home/hero/black-friday.webp', width: 853, height: 1280, position: '50% 56%' },
-      mobile: { src: '/home/hero/black-friday.webp', width: 853, height: 1280, position: '50% 40%' },
-    },
-    cta: { href: { uk: '/uk/rozprodazh', ru: '/ru/rasprodazha' } }, // per-locale href: { uk, ru }
-  },
-  {
     id: 'collection',
     type: 'promo',
     layout: 'statement',

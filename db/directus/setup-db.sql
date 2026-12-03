@@ -29,8 +29,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   categories, category_translations, suppliers,
   attributes, attribute_translations, attribute_values, attribute_value_translations,
   collections, collection_translations, collection_products, sizes,
-  blog_posts, blog_post_translations
+  blog_posts, blog_post_translations, blog_blocks
 TO directus;
+-- blog_slug_redirects (old article URLs, migration 20261203000001) is filled by a trigger and is not
+-- granted: it stays out of Directus (DB_EXCLUDE_TABLES), like the other tables not listed here.
 
 -- Values that make up storefront URLs: never updatable from the CMS (insert still works).
 -- Directus Free has no field-level permissions, so this is enforced here, for every CMS user.
@@ -73,6 +75,67 @@ BEGIN
      AND NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'blog_posts_cover_image_foreign') THEN
     ALTER TABLE blog_posts ADD CONSTRAINT blog_posts_cover_image_foreign
       FOREIGN KEY (cover_image) REFERENCES directus.directus_files (id) ON DELETE SET NULL;
+  END IF;
+END $$;
+
+-- Blog images: the photo of an image block → Directus file (like the cover above).
+DO $$
+BEGIN
+  IF to_regclass('directus.directus_files') IS NOT NULL
+     AND NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'blog_blocks_image_foreign') THEN
+    ALTER TABLE blog_blocks ADD CONSTRAINT blog_blocks_image_foreign
+      FOREIGN KEY (image) REFERENCES directus.directus_files (id) ON DELETE SET NULL;
+  END IF;
+END $$;
+
+-- Blog cover / article photos: R2 key and pixel size are copied from the Directus file, so the site
+-- serves them from images.<domain> through next/image with known dimensions (no layout shift) and
+-- never reads the directus schema. Files in another storage (`local`, uploaded before R2) keep a NULL
+-- key and are served from <DIRECTUS_PUBLIC_URL>/assets/<id>.
+DO $$
+BEGIN
+  IF to_regclass('directus.directus_files') IS NOT NULL THEN
+    CREATE OR REPLACE FUNCTION blog_directus_image(file_id uuid, OUT r2_key text, OUT width integer, OUT height integer)
+    LANGUAGE plpgsql AS $fn$
+    DECLARE f record;
+    BEGIN
+      IF file_id IS NULL THEN RETURN; END IF;
+      SELECT df.storage, df.filename_disk, df.type, df.width AS w, df.height AS h INTO f
+        FROM directus.directus_files df WHERE df.id = file_id;
+      IF NOT FOUND THEN RETURN; END IF;
+      IF f.type NOT IN ('image/jpeg', 'image/png', 'image/webp', 'image/avif') THEN
+        RAISE EXCEPTION 'Blog image must be JPEG, PNG, WebP or AVIF (got %)', f.type;
+      END IF;
+      r2_key := CASE WHEN f.storage = 'r2' AND f.filename_disk IS NOT NULL THEN 'cms/' || f.filename_disk END;
+      width := f.w;
+      height := f.h;
+    END $fn$;
+
+    CREATE OR REPLACE FUNCTION blog_posts_directus_cover() RETURNS trigger LANGUAGE plpgsql AS $fn$
+    DECLARE i record;
+    BEGIN
+      SELECT * INTO i FROM blog_directus_image(NEW.cover_image);
+      NEW.cover_r2_key := i.r2_key; NEW.cover_width := i.width; NEW.cover_height := i.height;
+      RETURN NEW;
+    END $fn$;
+    DROP TRIGGER IF EXISTS blog_posts_directus_cover ON blog_posts;
+    CREATE TRIGGER blog_posts_directus_cover BEFORE INSERT OR UPDATE OF cover_image ON blog_posts
+      FOR EACH ROW EXECUTE FUNCTION blog_posts_directus_cover();
+
+    CREATE OR REPLACE FUNCTION blog_blocks_directus_image() RETURNS trigger LANGUAGE plpgsql AS $fn$
+    DECLARE i record;
+    BEGIN
+      SELECT * INTO i FROM blog_directus_image(NEW.image);
+      NEW.image_r2_key := i.r2_key; NEW.image_width := i.width; NEW.image_height := i.height;
+      RETURN NEW;
+    END $fn$;
+    DROP TRIGGER IF EXISTS blog_blocks_directus_image ON blog_blocks;
+    CREATE TRIGGER blog_blocks_directus_image BEFORE INSERT OR UPDATE OF image ON blog_blocks
+      FOR EACH ROW EXECUTE FUNCTION blog_blocks_directus_image();
+
+    -- rows saved before this trigger existed
+    UPDATE blog_posts SET cover_image = cover_image WHERE cover_image IS NOT NULL AND cover_width IS NULL;
+    UPDATE blog_blocks SET image = image WHERE image IS NOT NULL AND image_width IS NULL;
   END IF;
 END $$;
 

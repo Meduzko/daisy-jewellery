@@ -1,6 +1,6 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import { getCategoryTranslations } from '../../../dictionaries';
-import { getLogoJsonLd, getCategoryJsonLd } from '../../../helpers/getJsonLd';
+import { getLogoJsonLd, getCategoryJsonLd, toJsonLdGraph } from '../../../helpers/getJsonLd';
 import { generateCategoryMetadata } from '../../../helpers';
 import {
   getCachedCategories,
@@ -105,7 +105,7 @@ export default async function Page(props) {
     items: cards.map((card) => ({ name: card.name, path: card.href })),
   });
 
-  const { editorial, service } = extras;
+  const { service } = extras;
   const seo = splitSeoText(t.seoBottomText);
 
   return (
@@ -127,15 +127,6 @@ export default async function Page(props) {
         priceChip={extras.priceChip}
         showSizes={extras.showSizes}
         sizeGuideHref={extras.sizeGuideHref ? extras.sizeGuideHref(lang) : null}
-        editorial={editorial ? {
-          image: editorial.image,
-          imagePosition: editorial.imagePosition,
-          kicker: editorial.kicker[lang],
-          title: editorial.title[lang],
-          text: editorial.text[lang],
-          cta: editorial.cta[lang],
-          href: editorial.href(lang),
-        } : null}
         service={{
           image: service.image,
           imageAlt: service.imageAlt[lang],
@@ -148,7 +139,7 @@ export default async function Page(props) {
         seoBlock={seo.lead ? { title: `${t.h1} Daisy Jewellery`, lead: seo.lead, more: seo.more } : null}
       />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(logoJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(categoryJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(toJsonLdGraph(categoryJsonLd)) }} />
     </>
   );
 }
