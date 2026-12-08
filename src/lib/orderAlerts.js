@@ -11,10 +11,26 @@ function escapeTg(value) {
   return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-export async function sendTelegram(text) {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return false;
+function parseIds(value) {
+  return String(value || '')
+    .split(/[\s,;]+/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Recipients:
+ *  - TELEGRAM_CHAT_ID         — comma-separated; get EVERYTHING (orders + error alerts)
+ *  - TELEGRAM_ORDERS_CHAT_ID  — comma-separated; get only new-order messages
+ * @param {'all'|'orders'} kind
+ */
+function recipients(kind) {
+  const ids = parseIds(process.env.TELEGRAM_CHAT_ID);
+  if (kind === 'orders') ids.push(...parseIds(process.env.TELEGRAM_ORDERS_CHAT_ID));
+  return [...new Set(ids)];
+}
+
+async function sendToChat(token, chatId, text) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
@@ -25,16 +41,24 @@ export async function sendTelegram(text) {
       signal: controller.signal
     });
     if (!res.ok) {
-      console.error('orderAlerts: Telegram responded', res.status, await res.text().catch(() => ''));
+      console.error('orderAlerts: Telegram responded', chatId, res.status, await res.text().catch(() => ''));
       return false;
     }
     return true;
   } catch (err) {
-    console.error('orderAlerts: Telegram send failed', err?.message);
+    console.error('orderAlerts: Telegram send failed', chatId, err?.message);
     return false;
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function sendTelegram(text, kind = 'all') {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const ids = recipients(kind);
+  if (!token || ids.length === 0) return false;
+  const results = await Promise.all(ids.map((id) => sendToChat(token, id, text)));
+  return results.some(Boolean);
 }
 
 /**
@@ -116,7 +140,7 @@ export async function notifyNewOrder(order = {}, meta = {}) {
     // Telegram limit is 4096 chars
     let text = lines.join('\n');
     if (text.length > 4000) text = `${text.slice(0, 3990)}…`;
-    await sendTelegram(text);
+    await sendTelegram(text, 'orders');
   } catch (err) {
     console.error('orderAlerts: notifyNewOrder failed', err?.message);
   }
