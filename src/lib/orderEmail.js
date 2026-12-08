@@ -140,7 +140,6 @@ export async function sendOrderEmail({ formData = {}, cartItems, totalPrice, pai
           <td style="padding: 8px;">${escapeHtml(item.code)}</td>
           <td style="padding: 8px;">${escapeHtml(item.sku)}</td>
           <td style="padding: 8px;">${escapeHtml(item.title)}</td>
-          <td style="padding: 8px;">${escapeHtml(item.short_description)}</td>
           <td style="padding: 8px;">${escapeHtml(item.size || '')}</td>
           <td style="padding: 8px;">${escapeHtml(pricedItem.price)} грн</td>
         </tr>
@@ -198,7 +197,6 @@ export async function sendOrderEmail({ formData = {}, cartItems, totalPrice, pai
             <th style="${th}">Код</th>
             <th style="${th}">Артикул</th>
             <th style="${th}">Назва</th>
-            <th style="${th}">Опис</th>
             <th style="${th}">Розмір</th>
             <th style="${th}">Ціна</th>
           </tr>
