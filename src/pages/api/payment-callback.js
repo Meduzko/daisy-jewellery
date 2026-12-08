@@ -162,8 +162,8 @@ export default async function handler(req, res) {
               amount: `${decodedData.amount} ${decodedData.currency || ''}`,
               customer_email: orderForFulfillment?.formData?.email,
               phone: orderForFulfillment?.formData?.phone,
-              smtp_code: mailErr?.code,
-              smtp_response: mailErr?.response
+              mail_error_code: mailErr?.code,
+              mail_error: mailErr?.response
             }, mailErr);
           }
 

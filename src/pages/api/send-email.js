@@ -26,8 +26,8 @@ export default async function handler(req, res) {
         name: [body.formData?.firstName, body.formData?.lastName].filter(Boolean).join(' '),
         total: body.totalPrice,
         items: Array.isArray(body.cartItems) ? body.cartItems.map((i) => `${i.code}${i.size ? ` (${i.size})` : ''}`).join(', ') : undefined,
-        smtp_code: error?.code,
-        smtp_response: error?.response
+        mail_error_code: error?.code,
+        mail_error: error?.response
       },
       error
     );

@@ -1,22 +1,90 @@
-import nodemailer from 'nodemailer';
 import { applyProductDiscount } from '../helpers/productPricing';
 
 const SHOP_INBOX = 'daisyjewellery.info@gmail.com';
+const FROM_NAME = 'Daisy Jewellery';
 
-let transporter;
-function getTransporter() {
-  if (!transporter) {
-    transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      secure: true,
-      port: 465,
-      auth: {
-        user: process.env.GMAIL_USER,
-        pass: process.env.GMAIL_PASSWORD
-      }
-    });
+const RESEND_ENDPOINT = 'https://api.resend.com/emails';
+
+/** "Daisy Jewellery <orders@your-domain>"; MAIL_FROM must be on a domain verified in Resend. */
+function fromAddress() {
+  const from = String(process.env.MAIL_FROM || '').trim();
+  return from.includes('<') ? from : `${FROM_NAME} <${from}>`;
+}
+
+function assertMailConfig() {
+  if (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM) {
+    throw new Error('RESEND_API_KEY / MAIL_FROM are not set');
   }
-  return transporter;
+}
+
+/**
+ * Sends one email through the Resend API. Throws on failure with `code` (Resend error name)
+ * and `response` (Resend message) set, so callers can log/alert the real reason.
+ * `idempotencyKey` makes retries (e.g. repeated LiqPay callbacks) send at most once within 24h.
+ */
+async function sendMail({ to, cc, replyTo, subject, text, html, idempotencyKey }) {
+  assertMailConfig();
+  const toList = (v) => (v == null ? undefined : Array.isArray(v) ? v : [v]);
+  const headers = {
+    Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+    'Content-Type': 'application/json'
+  };
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+
+  let res;
+  try {
+    res = await fetch(RESEND_ENDPOINT, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        from: fromAddress(),
+        to: toList(to),
+        cc: toList(cc),
+        reply_to: toList(replyTo),
+        subject,
+        text,
+        html
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch (networkErr) {
+    const err = new Error(`Resend request failed: ${networkErr?.message || networkErr}`);
+    err.code = networkErr?.name || 'network_error';
+    throw err;
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.id) {
+    const err = new Error(`Resend rejected the message (${res.status}): ${data?.message || 'no id returned'}`);
+    err.code = data?.name || `http_${res.status}`;
+    err.response = data?.message;
+    throw err;
+  }
+  return data; // { id }
+}
+
+/** Plain-text version: HTML-only mail scores worse in spam filters. */
+function plainText({ firstName, lastName, items, totalPrice, paidLine, formData }) {
+  const f = formData || {};
+  return [
+    `Шановний(-а) ${firstName || ''} ${lastName || ''}`.trim(),
+    '',
+    'Дякуємо за ваше замовлення в інтернет-магазині Daisy Jewellery!',
+    '',
+    'Деталі замовлення:',
+    ...items,
+    '',
+    `Загальна сума: ${totalPrice} грн`,
+    paidLine,
+    '',
+    `Населений пункт: ${f.cityName || ''}`,
+    `Відділення Нової Пошти: ${f.department || ''}`,
+    `Телефон: ${f.phone || ''}`,
+    '',
+    'З найкращими побажаннями,',
+    'Команда Daisy Jewellery',
+    process.env.SITE_DOMAIN || 'https://daisy-jewellery.com.ua'
+  ].join('\n');
 }
 
 function escapeHtml(value) {
@@ -41,7 +109,7 @@ function generateOrderNumber() {
 
 /**
  * Sends the order confirmation to the customer (cc the shop).
- * Throws on invalid input or SMTP failure so callers can log the real reason.
+ * Throws on invalid input or Resend failure so callers can log the real reason.
  */
 export async function sendOrderEmail({ formData = {}, cartItems, totalPrice, paidInfo } = {}) {
   const {
@@ -60,9 +128,7 @@ export async function sendOrderEmail({ formData = {}, cartItems, totalPrice, pai
     err.statusCode = 400;
     throw err;
   }
-  if (!process.env.GMAIL_USER || !process.env.GMAIL_PASSWORD) {
-    throw new Error('GMAIL_USER / GMAIL_PASSWORD are not set');
-  }
+  assertMailConfig();
 
   const itemsDetails = safeCart
     .map((item) => {
@@ -102,13 +168,26 @@ export async function sendOrderEmail({ formData = {}, cartItems, totalPrice, pai
     ? `Замовлення #${paidInfo.order_id} успішно оплачено`
     : `Замовлення #${orderNumber} прийнято`;
 
+  const textItems = safeCart.map((item, i) => {
+    const pricedItem = applyProductDiscount(item);
+    return `${i + 1}. ${item.title || ''} (код ${item.code || ''}${item.size ? `, розмір ${item.size}` : ''}) — ${pricedItem.price} грн`;
+  });
+  const paidLine = paidInfo?.order_id
+    ? `Ми отримали оплату, очікуйте доставку. Номер замовлення: ${paidInfo.order_id}`
+    : "Наш менеджер зв'яжеться з вами найближчим часом, щоб підтвердити деталі замовлення.";
+
   const th = 'border-bottom: 1px solid #ddd; padding: 8px; text-align: left; background-color: #0000001a;';
   const mailOptions = {
-    from: process.env.GMAIL_USER,
+    // Paid orders: LiqPay may call back more than once; the key stops a duplicate email.
+    idempotencyKey: paidInfo?.order_id ? `order-email/${paidInfo.order_id}` : undefined,
+    replyTo: SHOP_INBOX,
     to: String(email).trim(),
     cc: SHOP_INBOX,
     subject: mailTitle,
-    html: `
+    text: plainText({ firstName, lastName, items: textItems, totalPrice, paidLine, formData }),
+    html: `<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>${escapeHtml(mailTitle)}</title></head>
+<body style="font-family: Arial, sans-serif; color: #222;">
       <h2>Шановний(-а) ${escapeHtml(firstName)} ${escapeHtml(lastName)}</h2>
       <p>Дякуємо за ваше замовлення в інтернет-магазині Daisy Jewellery!</p>
       <p>Деталі вашого замовлення:</p>
@@ -141,14 +220,10 @@ export async function sendOrderEmail({ formData = {}, cartItems, totalPrice, pai
       ${giftBlock}
       <p>З найкращими побажаннями,</p>
       <p>Команда Daisy Jewellery</p>
-    `
+</body></html>`
   };
 
-  const result = await getTransporter().sendMail(mailOptions);
-  if (!result?.accepted?.length) {
-    throw new Error(`SMTP did not accept the message: ${result?.response || 'no response'}`);
-  }
-  return result;
+  return sendMail(mailOptions);
 }
 
 /**
@@ -160,8 +235,8 @@ export async function sendShopPaymentAlert(liqpay) {
     .filter((k) => liqpay?.[k] != null && liqpay[k] !== '')
     .map((k) => `<li><b>${k}</b>: ${escapeHtml(liqpay[k])}</li>`)
     .join('');
-  return getTransporter().sendMail({
-    from: process.env.GMAIL_USER,
+  return sendMail({
+    idempotencyKey: liqpay?.order_id ? `shop-payment-alert/${liqpay.order_id}` : undefined,
     to: SHOP_INBOX,
     subject: `⚠️ Оплата #${liqpay?.order_id} отримана, але дані замовлення не знайдено — лист клієнту НЕ надіслано`,
     html: `<p>LiqPay підтвердив оплату, але кошик і контакти клієнта не знайдено (Redis / pending order). Зв'яжіться з клієнтом вручну.</p><ul>${rows}</ul>`
