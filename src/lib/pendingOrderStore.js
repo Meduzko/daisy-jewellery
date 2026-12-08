@@ -63,3 +63,19 @@ export async function getPendingOrder(orderId) {
   }
   return entry.orderData;
 }
+
+/**
+ * Returns true only the first time it is called for this key (LiqPay may repeat a callback).
+ * Uses Redis SET NX when available, else the in-process Map.
+ */
+export async function claimOnce(key, ttlSec = TTL_SEC) {
+  const redis = getRedis();
+  if (redis) {
+    const ok = await redis.set(`once:${key}`, '1', 'EX', ttlSec, 'NX');
+    return ok === 'OK';
+  }
+  if (!globalThis.__onceKeys) globalThis.__onceKeys = new Set();
+  if (globalThis.__onceKeys.has(key)) return false;
+  globalThis.__onceKeys.add(key);
+  return true;
+}

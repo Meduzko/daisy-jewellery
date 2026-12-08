@@ -1,7 +1,12 @@
 import crypto from 'crypto';
 import { sendFacebookEvent } from '../../lib/facebookCapi';
-import { getPendingOrder } from '../../lib/pendingOrderStore';
+import { getPendingOrder, claimOnce } from '../../lib/pendingOrderStore';
 import { applyProductDiscount } from '../../helpers/productPricing';
+import { sendOrderEmail, sendShopPaymentAlert } from '../../lib/orderEmail';
+import { alertOrderProblem, notifyNewOrder } from '../../lib/orderAlerts';
+
+/** LiqPay statuses meaning the customer's money was taken. `wait_accept` = paid, shop account still under LiqPay review. */
+const PAID_STATUSES = new Set(['success', 'wait_accept']);
 
 /** LiqPay posts x-www-form-urlencoded. Using querystring/URLSearchParams turns '+' into spaces and breaks base64 in `data`. */
 function parseFormUrlEncoded(raw) {
@@ -74,6 +79,7 @@ export default async function handler(req, res) {
 
     if (!data || !signature) {
       console.error('payment-callback: missing data or signature');
+      await alertOrderProblem('LiqPay callback without data/signature', { body_length: raw.length });
       return res.status(400).json({ message: 'Missing data or signature' });
     }
 
@@ -91,12 +97,22 @@ export default async function handler(req, res) {
         decodedData = JSON.parse(Buffer.from(data, 'base64').toString('utf-8'));
       } catch (e) {
         console.error('payment-callback: invalid base64/data JSON from LiqPay', e.message);
+        await alertOrderProblem('LiqPay callback data could not be decoded', {}, e);
         return res.status(400).json({ message: 'Invalid payment data' });
       }
       // Process payment
       console.log('decodedData', decodedData);
 
-      if (decodedData?.status === 'success') {
+      let firstCallback = true;
+      if (PAID_STATUSES.has(decodedData?.status)) {
+        try {
+          firstCallback = await claimOnce(`paid:${decodedData.order_id}`);
+        } catch (e) {
+          console.error('payment-callback: claimOnce failed, continuing', e?.message);
+        }
+        if (!firstCallback) console.warn('payment-callback: repeated callback, skipping', { order_id: decodedData.order_id });
+      }
+      if (PAID_STATUSES.has(decodedData?.status) && firstCallback) {
         const decodedDataInfo = parseLiqPayInfo(decodedData.info);
         const storedOrder = await getPendingOrder(decodedData.order_id);
         const orderForFulfillment =
@@ -107,6 +123,18 @@ export default async function handler(req, res) {
             redis_url_configured: Boolean(process.env.REDIS_URL),
             info_length: typeof decodedData.info === 'string' ? decodedData.info.length : 0
           });
+          await alertOrderProblem('Paid order: cart/contacts not found — customer got NO email', {
+            order_id: decodedData.order_id,
+            amount: `${decodedData.amount} ${decodedData.currency || ''}`,
+            phone: decodedData.sender_phone,
+            description: decodedData.description,
+            redis_url_configured: Boolean(process.env.REDIS_URL)
+          });
+          try {
+            await sendShopPaymentAlert(decodedData);
+          } catch (alertErr) {
+            console.error('payment-callback: shop alert email failed', alertErr?.message);
+          }
         } else {
           if (!storedOrder && decodedDataInfo) {
             console.warn('payment-callback: Redis miss — using LiqPay info only (ensure REDIS_URL and same process for create-payment + callback)', {
@@ -117,15 +145,33 @@ export default async function handler(req, res) {
 
           const paidInfo = { order_id: decodedData.order_id };
 
-          await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/api/send-email`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              ...orderForFulfillment,
-              paidInfo
-            }),
+          let emailSent = true;
+          try {
+            await sendOrderEmail({ ...orderForFulfillment, paidInfo });
+            console.log('payment-callback: order email sent', { order_id: decodedData.order_id });
+          } catch (mailErr) {
+            emailSent = false;
+            console.error('payment-callback: order email failed', {
+              order_id: decodedData.order_id,
+              message: mailErr?.message,
+              code: mailErr?.code,
+              response: mailErr?.response
+            });
+            await alertOrderProblem('Paid order: confirmation email FAILED', {
+              order_id: decodedData.order_id,
+              amount: `${decodedData.amount} ${decodedData.currency || ''}`,
+              customer_email: orderForFulfillment?.formData?.email,
+              phone: orderForFulfillment?.formData?.phone,
+              smtp_code: mailErr?.code,
+              smtp_response: mailErr?.response
+            }, mailErr);
+          }
+
+          await notifyNewOrder(orderForFulfillment, {
+            paid: true,
+            order_id: decodedData.order_id,
+            amount: decodedData.amount,
+            emailSent
           });
 
           try {
@@ -163,12 +209,13 @@ export default async function handler(req, res) {
           }
         }
       } else {
-        console.error('Something went wrong during payment, decodedData:', decodedData);
+        console.warn('payment-callback: status not paid, no email', { order_id: decodedData?.order_id, status: decodedData?.status });
       }
     } else {
       // Invalid signature
       // Handle error
       console.error('Something wrong during comparing generatedSignature === signature');
+      await alertOrderProblem('LiqPay callback signature mismatch (wrong LIQPAY_PRIVATE_KEY or forged request)', {});
     }
   
     try {
@@ -181,6 +228,7 @@ export default async function handler(req, res) {
     }
   } catch (error) {
     console.error(error);
+    await alertOrderProblem('Payment callback crashed', {}, error);
     res.status(500).json({ message: 'Payment callback failed' });
   }
 };

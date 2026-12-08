@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { savePendingOrder } from '../../lib/pendingOrderStore';
 import { getDb } from '../../lib/db';
 import { quoteCart } from '../../lib/catalog/repository';
+import { alertOrderProblem } from '../../lib/orderAlerts';
 
 /**
  * LiqPay: amount, currency, description, order_id, urls, payer email/phone go in signed `params`.
@@ -82,6 +83,10 @@ export default async function handler(req, res) {
     }
   } catch (error) {
     console.error('Error in create-payment route:', error);
+    await alertOrderProblem('Customer could not start online payment (create-payment crashed)', {
+      phone: req.body?.orderData?.formData?.phone,
+      amount: req.body?.amount
+    }, error);
     return res.status(500).json({ message: 'Internal Server Error' });
   }
 }
