@@ -364,7 +364,7 @@ await form('category_translations', [
   ['group_seo', ...group('SEO')],
   ['seo_title', 'Meta title', { note: 'Порожньо = «H1 | Daisy Jewellery»' }],
   ['seo_description', 'Meta description', { interface: 'input-multiline', note: 'Порожньо = вступ' }],
-  ['seo_bottom_text', 'SEO-текст унизу сторінки', { interface: 'input-multiline', note: 'Перший абзац видно одразу, решта — під «Читати далі». Абзаци — через порожній рядок' }],
+  ['seo_bottom_text', 'SEO-текст унизу сторінки', { interface: 'input-rich-text-html', note: 'Перший абзац видно одразу, решта — під «Читати далі». Заголовки H2 стають H3 (H2 — назва блоку)' }],
   ['url_prefix', 'URL товарів', { hidden: true }],
 ]);
 await fields('attribute_translations', [['name', 'Назва', {}]]);

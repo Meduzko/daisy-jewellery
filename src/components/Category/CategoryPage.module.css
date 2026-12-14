@@ -523,17 +523,41 @@
     color: #5C5B58;
 }
 
-.seoText p {
-    margin: 0;
+.seoText :is(p, ul, ol, h3, h4) {
+    margin: 12px 0 0;
 }
 
-.seoMore {
+.seoText > :first-child > :first-child {
+    margin-top: 0;
+}
+
+.seoText :is(ul, ol) {
+    padding-left: 18px;
+}
+
+.seoText :is(h3, h4) {
+    font-size: 1.15em;
+    font-weight: 600;
+    color: var(--dj-graphite);
+}
+
+.seoText a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+.seoMore summary {
+    display: inline-block;
+    list-style: none;
+}
+
+.seoMore summary::-webkit-details-marker {
     display: none;
-    margin-top: 12px !important;
 }
 
-.seoMore[data-open] {
-    display: block;
+.seoMore[open] .seoOpen,
+.seoMore:not([open]) .seoClose {
+    display: none;
 }
 
 /* ---------------------------------------------------------------- tablet */

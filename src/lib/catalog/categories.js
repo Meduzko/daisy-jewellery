@@ -4,6 +4,9 @@
 // bracer: used in dictionaries, carts, ?cat=…); any other category's key is its DB code.
 // The DB forbids those four keys as codes (migration 20261119000001), so the mapping is 1:1.
 
+import * as cheerio from 'cheerio';
+import { sanitizeHtml } from '../blogPost.js';
+
 export const CATEGORY_KEYS = ['ring', 'earring', 'necklace', 'bracer'];
 
 export const CATEGORY_DB_CODE = {
@@ -67,8 +70,20 @@ export const navigationItems = (categories, lang) =>
 export const categoryStaticParams = (categories) =>
   categories.flatMap((c) => LANGS.map((lang) => ({ lang, category: c[lang].slug })));
 
-/** seo_bottom_text: the first paragraph is shown, the rest is collapsed («Читати далі»). */
+const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/**
+ * seo_bottom_text → sanitized HTML { lead, more }: the first block is shown, the rest is collapsed
+ * («Читати далі»). Accepts rich-text HTML (Directus editor) or legacy plain text with blank-line
+ * paragraphs. h1/h2 become h3: the block's own title is the h2.
+ */
 export function splitSeoText(text) {
-  const [lead, ...more] = String(text || '').trim().split(/\n\s*\n/);
-  return { lead: lead || '', more: more.join('\n\n') || null };
+  const src = String(text || '').trim();
+  const html = /<[a-z][^>]*>/i.test(src)
+    ? sanitizeHtml(src)
+    : src.split(/\n\s*\n/).filter(Boolean).map((p) => `<p>${escapeHtml(p.trim())}</p>`).join('');
+  const $ = cheerio.load(html, null, false);
+  $('h1, h2').each((_, el) => { el.name = 'h3'; });
+  const blocks = $.root().children().toArray().map((el) => $.html(el));
+  return { lead: blocks[0] || '', more: blocks.slice(1).join('') || null };
 }

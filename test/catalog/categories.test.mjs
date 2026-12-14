@@ -292,10 +292,14 @@ describe('localized URLs and SEO (pure helpers)', () => {
     assert.deepEqual(categoryStaticParams([ring]), [{ lang: 'uk', category: 'kabluchki' }, { lang: 'ru', category: 'koltsa' }]);
   });
 
-  test('SEO bottom text: first paragraph visible, the rest collapsed', () => {
-    assert.deepEqual(splitSeoText('Lead.\n\nMore 1.\n\nMore 2.'), { lead: 'Lead.', more: 'More 1.\n\nMore 2.' });
-    assert.deepEqual(splitSeoText('Only lead.'), { lead: 'Only lead.', more: null });
+  test('SEO bottom text: first block visible, the rest collapsed, as safe HTML', () => {
+    assert.deepEqual(splitSeoText('Lead.\n\nMore 1.\n\nMore <2>.'), { lead: '<p>Lead.</p>', more: '<p>More 1.</p><p>More &lt;2&gt;.</p>' });
+    assert.deepEqual(splitSeoText('Only lead.'), { lead: '<p>Only lead.</p>', more: null });
     assert.deepEqual(splitSeoText(''), { lead: '', more: null });
+    assert.deepEqual(
+      splitSeoText('<p>Lead <a href="/uk/sergy">sergy</a></p><h2>Як обрати</h2><ul><li onclick="x()">A</li></ul><script>x()</script>'),
+      { lead: '<p>Lead <a href="/uk/sergy">sergy</a></p>', more: '<h3>Як обрати</h3><ul><li>A</li></ul>' },
+    );
   });
 
   test('product link without category paths falls back to home', () => {
