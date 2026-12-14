@@ -22,25 +22,12 @@ export default function BuyButton({ item, showSizes, lang, variant = 'button', c
 
   const handleClose = () => setOpen(false);
 
-  const getSizes = async () => {
-    try {
-      const sizes = await getProductSizes(item.sku);
-      if (!sizes || sizes.length === 0) {
-        console.warn('No sizes found for this product.');
-        return;
-      }
-
-      return sizes;
-    } catch (err) {
-      console.error('Error handling Buy button click:', err);
-    }
-  };
-
   const handleBtnClick = async (event) => {
     if (showSizes) {
-      const fetchedSizes = await getSizes();
+      const fetchedSizes = await getProductSizes(item.sku);
+      if (fetchedSizes == null) return; // sizes unknown (request failed): never add a ring without a size
 
-      if (fetchedSizes?.length > 0) {
+      if (fetchedSizes.length > 0) {
         setSizes(fetchedSizes);
         setOpen(true)
 

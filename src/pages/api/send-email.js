@@ -1,5 +1,7 @@
 import { sendOrderEmail } from '../../lib/orderEmail';
 import { alertOrderProblem, notifyNewOrder } from '../../lib/orderAlerts';
+import { getDb } from '../../lib/db';
+import { findItemsMissingSize } from '../../lib/catalog/repository';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -8,6 +10,18 @@ export default async function handler(req, res) {
 
   const body = req.body || {};
   const isCashOrder = !body.paidInfo?.order_id;
+
+  // Paid orders are already charged: they are emailed as they are, never refused.
+  if (isCashOrder && Array.isArray(body.cartItems)) {
+    try {
+      const noSize = await findItemsMissingSize(getDb(), body.cartItems);
+      if (noSize.length) {
+        return res.status(400).json({ message: `Size missing for ${noSize.join(', ')}`, error: 'Оберіть розмір каблучки — видаліть її з кошика й додайте знову зі сторінки товару' });
+      }
+    } catch (error) {
+      console.error('send-email size check failed:', error); // DB down must not lose the order
+    }
+  }
 
   try {
     await sendOrderEmail(body);

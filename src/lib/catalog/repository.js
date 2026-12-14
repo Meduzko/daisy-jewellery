@@ -450,6 +450,25 @@ export async function quoteCart(db, items = []) {
   return total / 100;
 }
 
+/**
+ * Codes of cart items that need a size (their product offers sizes, as on the
+ * product page) but carry none of them. Empty array = every item is fine.
+ */
+export async function findItemsMissingSize(db, items = []) {
+  const missing = [];
+  for (const item of items) {
+    const code = String(item?.code ?? '').trim();
+    const row = await db({ p: 'products' })
+      .join({ c: 'categories' }, 'c.id', 'p.category_id')
+      .where('p.legacy_code', code)
+      .first('p.article', 'c.code as category_code');
+    if (!row) continue; // unknown products are rejected by quoteCart
+    const sizes = await getSizesByArticle(db, { article: row.article, category: toCategoryKey(row.category_code) });
+    if (sizes.length && !sizes.includes(Number(item.size))) missing.push(code);
+  }
+  return missing;
+}
+
 /** Lightweight refs for sitemap / generateStaticParams. */
 export async function listProductRefs(db, { category } = {}) {
   // product_i18n has a row per locale for every product; the ru row tells whether a

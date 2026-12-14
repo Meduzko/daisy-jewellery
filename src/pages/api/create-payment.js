@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { savePendingOrder } from '../../lib/pendingOrderStore';
 import { getDb } from '../../lib/db';
-import { quoteCart } from '../../lib/catalog/repository';
+import { findItemsMissingSize, quoteCart } from '../../lib/catalog/repository';
 import { alertOrderProblem } from '../../lib/orderAlerts';
 
 /**
@@ -40,6 +40,10 @@ export default async function handler(req, res) {
       }
       if (Math.abs(total - Number(amount)) >= 0.01) {
         return res.status(409).json({ message: 'Cart total changed', error: 'Ціни змінилися — оновіть сторінку кошика', total });
+      }
+      const noSize = await findItemsMissingSize(getDb(), cartItems);
+      if (noSize.length) {
+        return res.status(400).json({ message: `Size missing for ${noSize.join(', ')}`, error: 'Оберіть розмір каблучки — видаліть її з кошика й додайте знову зі сторінки товару' });
       }
       const chargedAmount = total.toFixed(2);
 

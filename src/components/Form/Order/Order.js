@@ -188,8 +188,9 @@ const OrderForm = ({ lang = 'uk' }) => {
       if (emailRes.ok) {
         handleOrderSuccess();
       } else {
-        console.error('Failed to send order email', await emailRes.json().catch(() => ({})));
-        setStatusMessage(t.submitFailed);
+        const result = await emailRes.json().catch(() => ({}));
+        console.error('Failed to send order email', result);
+        setStatusMessage(result.error || t.submitFailed);
       }
     } catch (error) {
       console.error('Error submitting order:', error);

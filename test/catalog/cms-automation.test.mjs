@@ -4,7 +4,7 @@ import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDb } from '../helpers/db.mjs';
 import { seedCatalog } from '../helpers/seed.mjs';
-import { quoteCart } from '../../src/lib/catalog/repository.js';
+import { findItemsMissingSize, quoteCart } from '../../src/lib/catalog/repository.js';
 
 const MIGRATION = '20261116000003_cms_product_automation.js';
 let db;
@@ -266,5 +266,14 @@ describe('checkout quote', () => {
     assert.equal(await quoteCart(db, [{ code: 'nope', quantity: 1 }]), null);
     assert.equal(await quoteCart(db, [{ code: '20', quantity: 0 }]), null);
     assert.equal(await quoteCart(db, []), null);
+  });
+
+  test('rings with sizes need one of them; products without sizes do not', async () => {
+    assert.deepEqual(await findItemsMissingSize(db, [
+      { code: '100' },              // ring, no size
+      { code: '20', size: 99 },     // ring, size it does not offer
+      { code: '100', size: '17.5' },// ok (string from the client)
+      { code: '7' },                // earrings: no sizes
+    ]), ['100', '20']);
   });
 });
