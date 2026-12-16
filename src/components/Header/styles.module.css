@@ -206,14 +206,6 @@
         transform: scaleX(1);
     }
 
-    .navLinkMuted {
-        color: var(--dj-text-2);
-    }
-
-    .navLinkMuted:hover {
-        color: var(--dj-graphite);
-    }
-
     .cart {
         justify-content: flex-start;
     }

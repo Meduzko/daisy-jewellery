@@ -28,7 +28,7 @@ const FEATURES = [
 ];
 
 export function getDescriptor(title, lang) {
-  const parts = [lang === 'ru' ? 'Серебро 925°' : 'Срібло 925°'];
+  const parts = [lang === 'ru' ? 'Серебро 925 пробы' : 'Срібло 925 проби'];
   for (const f of FEATURES) {
     const value = f[lang === 'ru' ? 'ru' : 'uk'];
     if (f.re.test(title) && !parts.includes(value)) parts.push(value);

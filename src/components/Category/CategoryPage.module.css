@@ -142,12 +142,13 @@
 
 .collectionImage img {
     object-fit: cover;
+    transform: scale(1.3); /* product photos have wide margins: zoom the jewellery, block size stays */
     mix-blend-mode: multiply;
     transition: transform 0.5s ease;
 }
 
 .collection:hover .collectionImage img {
-    transform: scale(1.04);
+    transform: scale(1.36);
 }
 
 .collectionLabel {

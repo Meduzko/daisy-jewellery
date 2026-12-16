@@ -15,14 +15,10 @@ const HOME_LABEL = { uk: 'Головна', ru: 'Главная' };
 const TAGLINE = { uk: 'Вишукані срібні прикраси', ru: 'Изысканные серебряные украшения' };
 
 // Visibility is controlled by the header CSS (hidden from 1024px).
-const MobileMenu = ({ lang = 'uk', menuItems: categoryItems = [] } = {}) => {
+const MobileMenu = ({ lang = 'uk', menuItems = [] } = {}) => {
   const locale = lang === 'ru' ? 'ru' : 'uk';
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const copy = getHomeCopy(locale);
-  const menuItems = [
-    ...categoryItems,
-    { title: copy.nav.about, link: `/${locale}/about` },
-  ];
 
   const toggleDrawer = (open) => (event) => {
     if (event.type === 'keydown' && (event.key === 'Tab' || event.key === 'Shift')) {

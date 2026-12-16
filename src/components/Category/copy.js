@@ -19,7 +19,7 @@ const COPY = {
   uk: {
     home: 'Головна',
     breadcrumb: 'Навігаційний ланцюжок',
-    silver: 'Срібло 925°',
+    silver: 'Срібло 925 проби',
     items: (n) => `${n} ${plural(n, ['прикраса', 'прикраси', 'прикрас'])}`,
     collections: (name) => `Добірки: ${name.toLowerCase()}`,
     toolbar: 'Сортування та фільтри',
@@ -69,7 +69,7 @@ const COPY = {
   ru: {
     home: 'Главная',
     breadcrumb: 'Навигационная цепочка',
-    silver: 'Серебро 925°',
+    silver: 'Серебро 925 пробы',
     items: (n) => `${n} ${plural(n, ['украшение', 'украшения', 'украшений'])}`,
     collections: (name) => `Подборки: ${name.toLowerCase()}`,
     toolbar: 'Сортировка и фильтры',

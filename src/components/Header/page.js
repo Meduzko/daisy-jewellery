@@ -15,10 +15,6 @@ export default function Header({ lang, menuItems = [] }) {
   const locale = lang === 'ru' ? 'ru' : 'uk';
   const pathname = usePathname();
   const copy = getHomeCopy(locale);
-  const navItems = [
-    ...menuItems,
-    { title: copy.nav.about, link: `/${locale}/about`, muted: true },
-  ];
 
   return (
     <>
@@ -52,14 +48,14 @@ export default function Header({ lang, menuItems = [] }) {
 
           <nav className={styles.nav} aria-label={copy.header.mainNav}>
             <ul className={styles.navList}>
-              {navItems.map((item) => {
+              {menuItems.map((item) => {
                 const section = item.link.split('/')[2];
                 const isActive = section && pathname?.split('/')[2] === section;
                 return (
                   <li key={item.link}>
                     <Link
                       href={item.link}
-                      className={`${styles.navLink} ${item.muted ? styles.navLinkMuted : ''} ${isActive ? styles.navLinkActive : ''}`}
+                      className={`${styles.navLink} ${isActive ? styles.navLinkActive : ''}`}
                       aria-current={isActive ? 'page' : undefined}
                     >
                       {item.title}

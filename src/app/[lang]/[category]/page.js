@@ -55,12 +55,19 @@ export default async function Page(props) {
 
   if (!products || !products.length) notFound();
 
+  // A quick link is a title search (q) or one insertion value (insertion slug).
+  const linkDefs = extras.quickLinks.map((link) => ({
+    link,
+    id: link.q ? `q:${link.q}` : `insertion:${link.insertion}`,
+    filters: link.q ? { q: link.q } : { attributes: { insertion: [link.insertion] } },
+  }));
+
   const [translations, facets, previews, collectionCounts] = await Promise.all([
     extras.dictionaryKey[lang]
       ? getCategoryTranslations({ lang, categoryName: extras.dictionaryKey[lang] }).catch(() => undefined)
       : undefined,
     getCachedFacets(key, lang).catch(() => null),
-    getCachedQuickLinkPreviews(key, extras.quickLinks.map((l) => l.q), lang).catch(() => []),
+    getCachedQuickLinkPreviews(key, linkDefs, lang).catch(() => []),
     Promise.all(
       COLLECTIONS.map((code) =>
         getCachedListing({ category: key, limit: 1, locale: lang, filters: { collection: code } })
@@ -89,10 +96,19 @@ export default async function Page(props) {
     .filter((item) => item.image_path)
     .map((item) => toCardModel(item, { lang, translations }));
 
-  const quickLinks = extras.quickLinks
-    .map((link) => {
-      const preview = previews.find((p) => p.q === link.q);
-      return preview ? { q: link.q, label: link[lang], image: preview.image, count: preview.total } : null;
+  const quickLinks = linkDefs
+    .map(({ link, id }) => {
+      const preview = previews.find((p) => p.id === id);
+      return preview
+        ? {
+            id,
+            q: link.q || '',
+            insertion: link.insertion || '',
+            label: link[lang],
+            image: link.image || preview.image,
+            count: preview.total,
+          }
+        : null;
     })
     .filter(Boolean);
 

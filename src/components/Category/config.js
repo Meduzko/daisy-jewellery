@@ -4,8 +4,8 @@
 // in Directus (src/lib/catalog/categories.js). Categories without an entry here get DEFAULT_EXTRAS.
 //
 // Quick links («Добірки») are curated title searches inside the category: their
-// label and search stem live here, their image and visibility come from the
-// catalog (first matching product; hidden when nothing matches).
+// label and search stem (`q`) or insertion slug (`insertion`) live here, their image and visibility come from the
+// catalog (first matching product, unless the link pins `image`; hidden when nothing matches).
 
 const BLOG = {
   ringSize: { uk: 'yak-vyznachyty-rozmir-kabluchky', ru: 'kak-uznat-razmer-kolca' },
@@ -33,17 +33,17 @@ const giftService = {
     ru: 'Фирменные коробочки Daisy Jewellery с серебряными украшениями',
   },
   kicker: { uk: 'Сервіс Daisy', ru: 'Сервис Daisy' },
-  title: { uk: 'Готово до подарунка', ru: 'Готово к подарку' },
+  title: { uk: 'Готовий варіант подарунку', ru: 'Готовый вариант подарка' },
   steps: {
     uk: [
       'Безкоштовне подарункове пакування до кожного замовлення',
-      'Доставка Новою поштою по Україні за 1–3 дні',
-      'Оплата онлайн через LiqPay або при отриманні на пошті',
+      'Доставка Новою поштою та Укрпоштою по всій Україні',
+      'Безкоштовна доставка при замовленні від 2 500 грн',
     ],
     ru: [
       'Бесплатная подарочная упаковка к каждому заказу',
-      'Доставка Новой почтой по Украине за 1–3 дня',
-      'Оплата онлайн через LiqPay или при получении на почте',
+      'Доставка Новой почтой и Укрпочтой по всей Украине',
+      'Бесплатная доставка при заказе от 2 500 грн',
     ],
   },
   cta: { uk: 'Доставка та оплата', ru: 'Доставка и оплата' },
@@ -65,23 +65,30 @@ const EXTRAS = {
   ring: {
     dictionaryKey: { uk: 'ring', ru: 'koltsa' },
     showSizes: true,
-    quickLinks: [QUICK.clover, QUICK.cz, QUICK.hearts, QUICK.pearl, QUICK.gilded, QUICK.minimal],
+    quickLinks: [
+      { ...QUICK.clover, image: '/category/ring/clever.png' },
+      { ...QUICK.cz, image: '/category/ring/fianit.webp' },
+      { insertion: 'bez-vstavok', uk: 'Без вставок', ru: 'Без вставок', image: '/category/ring/witout-insertions.png' },
+      { insertion: 'zoloto-375', uk: 'Зі вставками золота', ru: 'Со вставками золота', image: '/category/ring/gold-insertions.png' },
+      { ...QUICK.hearts, uk: 'З серцем', ru: 'С сердцем', image: '/category/ring/with-heart.png' },
+      { ...QUICK.onyx, uk: 'З оніксом', ru: 'С ониксом', image: '/category/ring/onyx.png' },
+    ],
     priceChip: 1500,
     service: {
       image: '/category/service-boxes.webp',
       imageAlt: giftService.imageAlt,
       kicker: { uk: 'Сервіс Daisy', ru: 'Сервис Daisy' },
-      title: { uk: 'Не знаєте свій розмір?', ru: 'Не знаете свой размер?' },
+      title: { uk: 'Як визначити розмір каблучки?', ru: 'Как определить размер кольца?' },
       steps: {
         uk: [
-          'Виміряйте внутрішній діаметр каблучки, яку ви вже носите',
-          'Оберніть палець ниткою та звірте довжину з таблицею',
-          'Замовте з післяплатою та приміряйте на пошті',
+          'За каблучкою. Виміряйте внутрішній діаметр каблучки, яка вам підходить, у додатку Ring Sizer.',
+          "За обхватом пальця. Обгорніть палець смужкою паперу, позначте місце з'єднання та виміряйте довжину.",
+          'Примірка при отриманні. Не впевнені у розмірі? Замовте каблучку з післяплатою та приміряйте у відділенні Нової пошти.',
         ],
         ru: [
-          'Измерьте внутренний диаметр кольца, которое вы уже носите',
-          'Оберните палец ниткой и сверьте длину с таблицей',
-          'Закажите с наложенным платежом и примерьте на почте',
+          'По кольцу. Измерьте внутренний диаметр кольца, которое вам подходит, в приложении Ring Sizer.',
+          'По обхвату пальца. Оберните палец полоской бумаги, отметьте место соединения и измерьте длину.',
+          'Примерка при получении. Не уверены в размере? Закажите кольцо с наложенным платежом и примерьте в отделении Новой почты.',
         ],
       },
       cta: { uk: 'Таблиця розмірів', ru: 'Таблица размеров' },
@@ -93,7 +100,14 @@ const EXTRAS = {
   earring: {
     dictionaryKey: { uk: '', ru: 'sergi' },
     showSizes: false,
-    quickLinks: [QUICK.clover, QUICK.studs, QUICK.cz, QUICK.hearts, QUICK.onyx, QUICK.pearl],
+    quickLinks: [
+      { q: 'англійськ', uk: 'Англійська застібка', ru: 'Английский замок', image: '/category/earing/english-clasp.png' },
+      { ...QUICK.studs, image: '/category/earing/puseti.png' },
+      { ...QUICK.cz, image: '/category/earing/fianits.png' },
+      { ...QUICK.hearts, uk: 'З серцем', ru: 'С сердцем', image: '/category/earing/with-heart.png' },
+      { insertion: 'bez-vstavok', uk: 'Без вставок', ru: 'Без вставок', image: '/category/earing/without-insertions.png' },
+      { ...QUICK.onyx, uk: 'З оніксом', ru: 'С ониксом', image: '/category/earing/onyx.png' },
+    ],
     priceChip: 1500,
     service: giftService,
   },
@@ -101,7 +115,14 @@ const EXTRAS = {
   necklace: {
     dictionaryKey: { uk: '', ru: 'kolye' },
     showSizes: false,
-    quickLinks: [QUICK.clover, QUICK.cz, QUICK.hearts, QUICK.onyx, QUICK.pearl, QUICK.pendants],
+    quickLinks: [
+      { ...QUICK.clover, image: '/category/necklace/clever.jpeg' },
+      { ...QUICK.cz, image: '/category/necklace/with-fianits.jpeg' },
+      { ...QUICK.hearts, uk: 'З серцем', ru: 'С сердцем', image: '/category/necklace/with-heart.jpeg' },
+      { insertion: 'zoloto-375', uk: 'Зі вставками золота', ru: 'Со вставками золота', image: '/category/necklace/wit-gold-insertions.jpeg' },
+      { insertion: 'bez-vstavok', uk: 'Без вставок', ru: 'Без вставок', image: '/category/necklace/without-insertions.jpeg' },
+      { q: 'хрест', uk: 'Хрестики', ru: 'Крестики', image: '/category/necklace/crest.jpeg' },
+    ],
     priceChip: 2000,
     service: giftService,
   },
@@ -109,7 +130,13 @@ const EXTRAS = {
   bracer: {
     dictionaryKey: { uk: '', ru: 'braslety' },
     showSizes: false,
-    quickLinks: [QUICK.clover, QUICK.onyx, QUICK.cz, QUICK.pearl, QUICK.hearts, QUICK.bismarck],
+    quickLinks: [
+      { ...QUICK.clover, image: '/category/bracer/clever.jpeg' },
+      { ...QUICK.cz, image: '/category/bracer/with-fianits.jpeg' },
+      { ...QUICK.hearts, uk: 'З серцем', ru: 'С сердцем', image: '/category/bracer/with-heart.jpeg' },
+      { ...QUICK.bismarck, uk: 'Арабський бісмарк', ru: 'Арабский бисмарк', image: '/category/bracer/arabian-bismark.jpeg' },
+      { ...QUICK.onyx, uk: 'З оніксом', ru: 'С ониксом', image: '/category/bracer/onyx.jpeg' },
+    ],
     priceChip: 2000,
     service: giftService,
   },

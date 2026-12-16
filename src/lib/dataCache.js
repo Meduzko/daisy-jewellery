@@ -127,20 +127,21 @@ export async function getCachedFacets(category, locale = 'uk') {
 }
 
 /**
- * Curated quick links of a category page: for each title-search stem, the number of
- * matching products and the image of the first one (links without matches are dropped).
+ * Curated quick links of a category page: for each link's filter (title-search stem or
+ * insertion slug), the number of matching products and the image of the first one
+ * (links without matches are dropped).
  * @param {string} category
- * @param {string[]} stems
+ * @param {{ id: string, filters: object }[]} links
  */
-export async function getCachedQuickLinkPreviews(category, stems, locale = 'uk') {
+export async function getCachedQuickLinkPreviews(category, links, locale = 'uk') {
   const results = await Promise.all(
-    stems.map(async (q) => {
+    links.map(async ({ id, filters }) => {
       try {
-        const { products, total } = await getCachedListing({ category, limit: 1, locale, filters: { q } });
+        const { products, total } = await getCachedListing({ category, limit: 1, locale, filters });
         const product = products[0];
-        return { q, total, image: product?.images?.[0] || product?.image_path || null };
+        return { id, total, image: product?.images?.[0] || product?.image_path || null };
       } catch {
-        return { q, total: 0, image: null };
+        return { id, total: 0, image: null };
       }
     })
   );

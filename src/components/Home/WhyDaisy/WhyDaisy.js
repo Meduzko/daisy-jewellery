@@ -24,7 +24,7 @@ export default function WhyDaisy({ lang = 'uk' }) {
             />
           </div>
           <div className={styles.badge}>
-            <p className={styles.badgeValue}>925°</p>
+            <p className={styles.badgeValue}>{locale === 'ru' ? '925 пробы' : '925 проби'}</p>
             <p className={styles.badgeLabel}>
               <span className={ui.onlyWide}>{t.badge}</span>
               <span className={ui.onlyNarrow}>{t.badgeShort}</span>

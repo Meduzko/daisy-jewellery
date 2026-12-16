@@ -113,7 +113,7 @@ describe('import-product-content', () => {
     assert.equal(p20.avg_weight_g, 2.4);
     assert.equal(p20.slug, 'uk-20', 'slug (and URL) unchanged');
     const attrs = Object.fromEntries(p20.attributes.map((a) => [a.code, a.values.map((v) => v.value)]));
-    assert.deepEqual(attrs, { insertion: ['Фіаніт'], metal: ['Срібло 925°'], coating: ['Родій'], insertion_color: ['Прозорий'] });
+    assert.deepEqual(attrs, { insertion: ['Фіаніт'], metal: ['Срібло 925 проби'], coating: ['Родій'], insertion_color: ['Прозорий'] });
     assert.equal(p20.price, '1200.00', 'existing price kept (conflict reported)');
 
     const p3 = await repo.getProductByCode(db, { code: '3', locale: 'uk' });

@@ -145,14 +145,33 @@ export default function CategoryCatalog({
     }
   };
 
-  const toggleQuick = (q) => applyFilters({ ...filters, q: filters.q === q ? '' : q }, { scroll: true });
+  // Quick links are a title search (link.q) or one insertion value (link.insertion slug).
+  const isQuickActive = (link) =>
+    link.q ? filters.q === link.q : (filters.attributes.insertion || []).includes(link.insertion);
+  const quickHref = (link) =>
+    `${baseURL}?${link.q ? `q=${encodeURIComponent(link.q)}` : `insertion=${encodeURIComponent(link.insertion)}`}`;
+  // One quick link at a time: selecting one drops the previous link's q / insertion and the collection.
+  const toggleQuick = (link) => {
+    const current = filters.attributes.insertion || [];
+    const next = isQuickActive(link)
+      ? link.q
+        ? { ...filters, q: '' }
+        : { ...filters, attributes: { ...filters.attributes, insertion: current.filter((s) => s !== link.insertion) } }
+      : {
+          ...filters,
+          q: link.q || '',
+          collection: '',
+          attributes: { ...filters.attributes, insertion: link.insertion ? [link.insertion] : [] },
+        };
+    applyFilters(next, { scroll: true });
+  };
   const togglePrice = () =>
     applyFilters({ ...filters, priceMin: null, priceMax: filters.priceMax === priceChip ? null : priceChip }, { scroll: true });
 
   const labels = useMemo(() => {
     const map = { q: {}, collection: {}, attributes: {}, category: {} };
     for (const option of categoryOptions) map.category[option.key] = option.label;
-    for (const link of quickLinks) map.q[link.q] = link.label;
+    for (const link of quickLinks) if (link.q) map.q[link.q] = link.label;
     for (const option of collectionOptions) map.collection[option.code] = option.label;
     for (const attribute of facets?.attributes || []) {
       for (const value of attribute.values) map.attributes[`${attribute.code}:${value.slug}`] = value.value;
@@ -169,14 +188,14 @@ export default function CategoryCatalog({
         <nav className={styles.collections} aria-label={copy.collections(name)}>
           <ul className={styles.collectionsList}>
             {quickLinks.map((link) => (
-              <li key={link.q}>
+              <li key={link.id}>
                 <a
                   className={styles.collection}
-                  href={`${baseURL}?q=${encodeURIComponent(link.q)}`}
-                  aria-current={filters.q === link.q ? 'true' : undefined}
+                  href={quickHref(link)}
+                  aria-current={isQuickActive(link) ? 'true' : undefined}
                   onClick={(event) => {
                     event.preventDefault();
-                    toggleQuick(link.q);
+                    toggleQuick(link);
                   }}
                 >
                   <span className={styles.collectionImage}>
@@ -200,11 +219,11 @@ export default function CategoryCatalog({
           <div className={styles.quickChips}>
             {quickChips.map((link) => (
               <button
-                key={link.q}
+                key={link.id}
                 type="button"
                 className={styles.qchip}
-                aria-pressed={filters.q === link.q}
-                onClick={() => toggleQuick(link.q)}
+                aria-pressed={isQuickActive(link)}
+                onClick={() => toggleQuick(link)}
               >
                 {link.label}
               </button>

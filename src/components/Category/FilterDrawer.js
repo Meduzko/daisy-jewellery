@@ -128,6 +128,9 @@ function FilterPanel({
   );
   const sizes = facets?.sizes || [];
 
+  // Insertion quick links are already options of the «Вставка» filter below.
+  const searchLinks = quickLinks.filter((link) => link.q);
+
   const selection = draft.collection
     ? { kind: 'collection', value: draft.collection }
     : draft.q
@@ -244,7 +247,7 @@ function FilterPanel({
           </Section>
         ) : null}
 
-        {collectionOptions.length + quickLinks.length > 0 ? (
+        {collectionOptions.length + searchLinks.length > 0 ? (
           <Section title={copy.collection} value={selectionLabel}>
             <fieldset className={styles.options}>
               <legend className={styles.srOnly}>{copy.collection}</legend>
@@ -261,7 +264,7 @@ function FilterPanel({
                   <span className={styles.count}>{option.count}</span>
                 </label>
               ))}
-              {quickLinks.map((link) => (
+              {searchLinks.map((link) => (
                 <label key={`q:${link.q}`} className={styles.option}>
                   <input
                     type="radio"

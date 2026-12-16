@@ -4,7 +4,7 @@
 const COPY = {
   uk: {
     home: 'Головна',
-    silver: 'Срібло 925°',
+    silver: 'Срібло 925 проби',
     breadcrumb: 'Навігаційний ланцюжок',
     photos: 'Фото товару',
     photoOf: (i, n) => `Фото ${i} з ${n}`,
@@ -50,7 +50,7 @@ const COPY = {
     returns: 'Обмін та повернення',
     spec: {
       metal: 'Метал',
-      metalValue: 'Срібло 925°',
+      metalValue: 'Срібло 925 проби',
       hallmark: 'клеймо та бірка',
       insert: 'Вставка',
       insertColor: 'Колір вставки',
@@ -101,7 +101,7 @@ const COPY = {
   },
   ru: {
     home: 'Главная',
-    silver: 'Серебро 925°',
+    silver: 'Серебро 925 пробы',
     breadcrumb: 'Навигационная цепочка',
     photos: 'Фото товара',
     photoOf: (i, n) => `Фото ${i} из ${n}`,
@@ -147,7 +147,7 @@ const COPY = {
     returns: 'Обмен и возврат',
     spec: {
       metal: 'Металл',
-      metalValue: 'Серебро 925°',
+      metalValue: 'Серебро 925 пробы',
       hallmark: 'клеймо и бирка',
       insert: 'Вставка',
       insertColor: 'Цвет вставки',

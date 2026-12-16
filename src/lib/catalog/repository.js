@@ -95,7 +95,7 @@ function selectProduct(db, qb) {
  * @param {number} [f.priceMin] / [f.priceMax]  on the effective (sale) price
  * @param {boolean} [f.inStock]     at least one variant with stock NULL (untracked) or > 0
  * @param {number[]} [f.sizes]      at least one in-stock variant of one of these sizes
- * @param {string} [f.q]            search text (every word must match title, uk title, article or code)
+ * @param {string} [f.q]            search text (every word must match title, uk title, insertion, clasp, article or code)
  * @param {string[]} [f.codes]      restrict to these product codes
  * @param {number} [f.excludeId]
  */
@@ -167,6 +167,14 @@ function applyFilters(db, qb, f = {}) {
           db.select(1).from({ dt: 'product_translations' })
             .join({ dl: 'locales' }, function onDefault() { this.on('dl.code', 'dt.locale').andOn(db.raw('dl.is_default')); })
             .whereRaw('dt.product_id = p.id AND dt.title ILIKE ?', [like])
+        )
+        // insertion / clasp names (any locale), so quick links like «Без вставок» / «англійськ» work
+        .orWhereExists(
+          db.select(1).from({ qpav: 'product_attribute_values' })
+            .join({ qav: 'attribute_values' }, 'qav.id', 'qpav.attribute_value_id')
+            .join({ qa: 'attributes' }, 'qa.id', 'qav.attribute_id')
+            .join({ qt: 'attribute_value_translations' }, 'qt.attribute_value_id', 'qav.id')
+            .whereRaw("qpav.product_id = p.id AND qa.code IN ('insertion', 'clasp') AND qt.value ILIKE ?", [like])
         )
         .orWhereRaw('p.article ILIKE ?', [like])
         .orWhere('p.legacy_code', word);
